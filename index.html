@@ -163,7 +163,7 @@
     }
 
     .cabinet-body {
-      background: #e9ecf1; /* Thân tủ trắng như ảnh mẫu */
+      background: #e9ecf1;
       border-radius: 6px;
       padding: 8px 7px 10px;
       box-shadow: inset 0 0 0 2px #cbd5e1, 0 10px 24px rgba(0, 0, 0, 0.45);
@@ -180,8 +180,8 @@
       position: relative;
       min-height: 58px;
       border-radius: 3px;
-      background: #090a0d; /* Ngăn trống tối sâu như ảnh 1 */
-      border-bottom: 4px solid #ffffff; /* Đợt tủ trắng */
+      background: #090a0d;
+      border-bottom: 4px solid #ffffff;
       padding: 7px 8px;
       display: flex;
       flex-direction: column;
@@ -195,7 +195,7 @@
       filter: brightness(1.08);
     }
 
-    /* Ngăn có sản phẩm -> phát sáng đèn ấm như ảnh 2 */
+    /* Ngăn có sản phẩm -> phát sáng đèn ấm */
     .compartment.has-items {
       background: linear-gradient(180deg, rgba(255, 224, 158, 0.92) 0%, rgba(235, 185, 102, 0.85) 68%, rgba(180, 125, 48, 0.9) 100%);
       box-shadow: inset 0 10px 18px rgba(255, 245, 210, 0.75), 0 0 16px var(--glow-soft);
@@ -496,8 +496,7 @@
   </div>
 
   <script>
-    // DÁN PROJECT URL VÀ ANON KEY CỦA BẠN VÀO 2 DÒNG DƯỚI ĐÂY
-    const SUPABASE_URL = "https://nvsrctuwmwjcbzbhkdgj.supabase.co";
+    const SUPABASE_URL = "https://nvsnctuwmwjcbzbhkdgj.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PhOXRNgeIjViqoxnnX4m-Q_PiNCtf4p";
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -619,9 +618,9 @@
           </div>
           <div class="cabinet-body"></div>
         `;
-                  const body = card.querySelector("cabinet-body");
 
-        // Hiển thị từ tầng trên xuống tầng dưới như tủ đứng thực tế
+        const body = card.querySelector(".cabinet-body");
+
         for (let floor = floorsCount; floor >= 1; floor--) {
           const fItems = getFloorItems(shelf.id, floor);
           const hasItems = fItems.length > 0;
@@ -791,7 +790,7 @@
                 <strong>${escapeHtml(it.name)}</strong><br/>
                 <span style="color: var(--muted); font-size: 11px;">Brand: ${escapeHtml(brand)} · SL: ${Number(it.quantity)}</span>
               </div>
-              <button type="button" class="danger" style="padding: 6px 10px; font-size: 12px;" onclick="deleteItemById(${it.id})">
+              <button type="button" class="danger" style="padding: 6px 10px; font-size: 12px;" onclick="deleteItemById('${escapeHtml(it.id)}')">
                 Lấy hết
               </button>
             </div>
@@ -809,7 +808,9 @@
       } catch (err) {
         alert("Lỗi xóa sản phẩm: " + (err.message || err));
       }
-    };window.deleteShelfById = async function (shelfId) {
+    };
+
+    window.deleteShelfById = async function (shelfId) {
       if (!confirm(`Xóa toàn bộ kệ ${shelfId} và sản phẩm bên trong?`)) return;
       try {
         await sb.from("shelf_items").delete().eq("shelf_id", shelfId);
