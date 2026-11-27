@@ -497,7 +497,7 @@
 
   <script>
     // DÁN PROJECT URL VÀ ANON KEY CỦA BẠN VÀO 2 DÒNG DƯỚI ĐÂY
-    const SUPABASE_URL = "https://nvsnctuwmwjcbzbhkdgj.supabase.co";
+    const SUPABASE_URL = "https://nvsrctuwmwjcbzbhkdgj.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_PhOXRNgeIjViqoxnnX4m-Q_PiNCtf4p";
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -610,6 +610,15 @@
         }
 
         card.innerHTML = `
+          <div class="cabinet-top">
+            <span>${escapeHtml(shelf.name || shelf.id)}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <small>${totalQtyOnShelf} SP</small>
+              <button type="button" class="danger" style="padding:3px 8px;font-size:11px;" onclick="deleteShelfById('${escapeHtml(shelf.id)}')">Xóa</button>
+            </div>
+          </div>
+          <div class="cabinet-body"></div>
+        `;
           <div class="cabinet-top">
             <span>${escapeHtml(shelf.name || shelf.id)}</span>
             <small>${totalQtyOnShelf} SP</small>
@@ -806,6 +815,16 @@
         renderCompModalItems();
       } catch (err) {
         alert("Lỗi xóa sản phẩm: " + (err.message || err));
+      }
+    };window.deleteShelfById = async function (shelfId) {
+      if (!confirm(`Xóa toàn bộ kệ ${shelfId} và sản phẩm bên trong?`)) return;
+      try {
+        await sb.from("shelf_items").delete().eq("shelf_id", shelfId);
+        const { error } = await sb.from("shelves").delete().eq("id", shelfId);
+        if (error) throw error;
+        await loadAllData();
+      } catch (err) {
+        alert("Lỗi xóa kệ: " + (err.message || err));
       }
     };
 
