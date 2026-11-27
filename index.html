@@ -1,716 +1,975 @@
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sơ Đồ 10 Kệ & Kiểm Kê Realtime</title>
+  <title>Sơ Đồ Tủ & Kiểm Kê Realtime</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #f4f5f7;
-      --card: #ffffff;
-      --text: #18181b;
-      --muted: #71717a;
-      --line: #e4e4e7;
-      --wood-light: #e5b887;
-      --wood-mid: #cf9963;
-      --wood-dark: #a67240;
-      --ok-bg: #dcfce7;
-      --ok-text: #166534;
-      --ok-border: #22c55e;
-      --miss-bg: #fee2e2;
-      --miss-text: #991b1b;
-      --miss-border: #ef4444;
-      --hi-border: #2563eb;
-      --hi-glow: rgba(37, 99, 235, 0.35);
-      --blue: #2563eb;
-      --red: #dc2626;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242e;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2c3240;
+      --accent: #3b82f6;
+      --accent-2: #2563eb;
+      --glow: #ffd27d;
+      --glow-soft: rgba(255, 204, 102, 0.35);
+      --danger: #ef4444;
+      --ok: #22c55e;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 84px; }
+    * { box-sizing: border-box; }
 
-    header {
-      position: sticky; top: 0; z-index: 20;
-      background: #fff; border-bottom: 1px solid var(--line);
-      padding: 12px 14px;
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
     }
-    .top-bar { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-    .brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
-    .sync-badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; font-weight: 600; }
-    .sync-badge.err { background: #fee2e2; color: #991b1b; }
 
-    .search-row { max-width: 1120px; margin: 10px auto 0; display: flex; gap: 8px; }
-    .search-row input {
-      flex: 1; padding: 10px 12px; border: 1px solid #d4d4d8; border-radius: 10px; font-size: 14px; background: #fafafa;
+    /* Thanh công cụ phía trên */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
     }
-    .btn {
-      border: 1px solid #d4d4d8; background: #fff; color: var(--text);
-      padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .btn:hover { background: #f4f4f5; }
-    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
-    .btn-primary:hover { background: #1d4ed8; }
-    .btn-danger { background: var(--red); border-color: var(--red); color: #fff; }
-    .btn-danger:hover { background: #b91c1c; }
-    .btn-ok { background: #16a34a; border-color: #16a34a; color: #fff; }
-    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
 
-    main { max-width: 1120px; margin: 14px auto; padding: 0 12px; }
-    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 12px; align-items: center; }
-    .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
-
-    /* Lưới 10 kệ */
-    .shelves-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 14px;
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .shelf-card {
-      background: linear-gradient(180deg, var(--wood-light), var(--wood-mid));
-      border: 2px solid var(--wood-dark);
-      border-radius: 12px;
-      padding: 10px;
-      cursor: pointer;
-      transition: transform .15s ease, box-shadow .15s ease;
-      position: relative;
-    }
-    .shelf-card:hover { transform: translateY(-2px); }
-    .shelf-card.active-shelf { outline: 3px solid #111827; }
-    .shelf-card.highlighted { border-color: var(--hi-border); box-shadow: 0 0 0 4px var(--hi-glow); }
-    .shelf-card.has-missing { border-color: var(--miss-border); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); }
 
-    .shelf-title {
-      background: rgba(255,255,255,0.9);
-      border-radius: 8px;
-      padding: 5px 8px;
+    .brand-header h1 {
+      margin: 0;
+      font-size: 18px;
       font-weight: 700;
-      font-size: 13px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
     }
-    .badge-miss { background: var(--red); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 999px; }
 
-    .mini-floors { display: flex; flex-direction: column; gap: 4px; }
-    .mini-floor {
-      background: rgba(255,255,255,0.86);
-      border-left: 5px solid #a1a1aa;
-      border-radius: 5px;
-      padding: 4px 6px;
-      font-size: 11px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .status-badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
     }
-    .mini-floor.ok { border-left-color: var(--ok-border); background: #f0fdf4; }
-    .mini-floor.missing { border-left-color: var(--miss-border); background: #fef2f2; color: var(--miss-text); font-weight: 600; }
-    .mini-floor.hi { outline: 2px solid var(--hi-border); background: #eff6ff; font-weight: 700; }
+    .status-badge.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+    .status-badge.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
 
-    /* Panel chi tiết kệ đang chọn */
-    .detail-panel {
-      margin-top: 16px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 14px;
-    }
-    .detail-header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .floor-box {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 10px;
-      background: #fafafa;
-    }
-    .floor-box.ok { border-color: #86efac; background: #f7fee7; }
-    .floor-box.missing { border-color: #fca5a5; background: #fef2f2; }
-    .floor-box.hi { border: 2px solid var(--hi-border); background: #eff6ff; }
-
-    .floor-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .floor-label { font-weight: 700; font-size: 14px; }
-
-    .item-row {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 8px 10px;
-      margin-top: 6px;
+    .toolbar-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      justify-content: space-between;
       align-items: center;
+      flex: 1 1 420px;
+      justify-content: flex-end;
     }
-    .item-row.hi { border: 2px solid var(--hi-border); background: #dbeafe; }
-    .sku-tag { font-size: 11px; background: #f4f4f5; padding: 2px 6px; border-radius: 5px; color: #3f3f46; font-weight: 600; }
-    .status-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-    .st-ok { background: var(--ok-bg); color: var(--ok-text); }
-    .st-missing { background: var(--miss-bg); color: var(--miss-text); }
-    .st-unchecked { background: #f4f4f5; color: #52525b; }
 
-    .qty-ctrl { display: flex; align-items: center; gap: 5px; }
-    .qty-val { min-width: 56px; text-align: center; font-weight: 700; font-size: 13px; }
-
-    /* Tab lịch sử */
-    .log-list { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-    .log-item { padding: 8px 0; border-bottom: 1px solid #f4f4f5; font-size: 13px; }
-    .log-item:last-child { border-bottom: none; }
-    .log-time { color: var(--muted); font-size: 11px; }
-
-    /* Bottom nav */
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
-      background: #fff; border-top: 1px solid var(--line);
-      display: flex; justify-content: space-around; padding: 8px 0;
+    .search-box {
+      flex: 1 1 240px;
+      max-width: 380px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
     }
-    .nav-btn {
-      border: none; background: transparent; color: var(--muted);
-      font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 12px;
-    }
-    .nav-btn.active { color: var(--blue); }
+    .search-box:focus { border-color: var(--accent); }
 
-    /* Modal */
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:hover { background: var(--accent-2); }
+    button:active { transform: scale(0.98); }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #272d3a; }
+    button.danger { background: var(--danger); }
+
+    .guide-strip {
+      max-width: 1440px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .guide-strip span strong { color: var(--text); }
+
+    /* Lưới các kệ tủ */
+    .racks-grid {
+      max-width: 1440px;
+      margin: 14px auto 40px;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    /* Tủ đứng mô phỏng khung tủ trắng nhiều ngăn */
+    .cabinet-card {
+      background: #14171d;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cabinet-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cabinet-top small {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .cabinet-body {
+      background: #e9ecf1; /* Thân tủ trắng như ảnh mẫu */
+      border-radius: 6px;
+      padding: 8px 7px 10px;
+      box-shadow: inset 0 0 0 2px #cbd5e1, 0 10px 24px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Từng ngăn/tầng trong tủ */
+    .compartment {
+      position: relative;
+      min-height: 58px;
+      border-radius: 3px;
+      background: #090a0d; /* Ngăn trống tối sâu như ảnh 1 */
+      border-bottom: 4px solid #ffffff; /* Đợt tủ trắng */
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      overflow: hidden;
+      transition: box-shadow 0.2s ease, transform 0.12s ease, border-color 0.2s ease;
+    }
+
+    .compartment:hover {
+      filter: brightness(1.08);
+    }
+
+    /* Ngăn có sản phẩm -> phát sáng đèn ấm như ảnh 2 */
+    .compartment.has-items {
+      background: linear-gradient(180deg, rgba(255, 224, 158, 0.92) 0%, rgba(235, 185, 102, 0.85) 68%, rgba(180, 125, 48, 0.9) 100%);
+      box-shadow: inset 0 10px 18px rgba(255, 245, 210, 0.75), 0 0 16px var(--glow-soft);
+      color: #1f1608;
+    }
+
+    .compartment.matched {
+      outline: 3px solid #38bdf8;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.85);
+    }
+
+    .compartment.dimmed {
+      opacity: 0.28;
+    }
+
+    .comp-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      z-index: 2;
+    }
+
+    .floor-tag {
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e5e7eb;
+    }
+
+    .compartment.has-items .floor-tag {
+      background: rgba(31, 22, 8, 0.18);
+      color: #1f1608;
+    }
+
+    .brand-pill {
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1f1608;
+      color: #fde68a;
+      max-width: 135px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .comp-main {
+      margin-top: 4px;
+      z-index: 2;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .comp-empty-text {
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    .comp-item-preview {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #1f1608;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .comp-qty {
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Thanh tiến trình nhấn giữ 3 giây */
+    .hold-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 100%;
+      width: 0%;
+      background: rgba(239, 68, 68, 0.36);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .hold-hint {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 17, 21, 0.85);
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      text-align: center;
+      padding: 4px;
+    }
+
+    .compartment.holding .hold-hint {
+      display: flex;
+    }
+
+    /* Modal & Drawer danh sách sản phẩm */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
+
     .modal {
-      background: #fff; border-radius: 14px; max-width: 420px; width: 100%;
-      padding: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
     }
-    .modal h3 { margin-bottom: 12px; font-size: 16px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #3f3f46; }
-    .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid #d4d4d8; border-radius: 8px; font-size: 14px; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-    .empty-msg { color: var(--muted); font-size: 13px; font-style: italic; padding: 4px 0; }
+
+    .modal h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .item-list-in-comp {
+      margin: 12px 0;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="top-bar">
-    <div class="brand">
-      <span>Sơ Đồ Kệ & Kiểm Kê</span>
-      <span id="syncBadge" class="sync-badge">Đang kết nối...</span>
+  <header class="topbar">
+    <div class="brand-header">
+      <h1>Sơ Đồ Tủ & Kiểm Kê</h1>
+      <span id="connStatus" class="status-badge">Đang kết nối...</span>
     </div>
-    <div>
-      <button class="btn btn-primary btn-sm" onclick="openShelfModal()">+ Thêm kệ</button>
+
+    <div class="toolbar-actions">
+      <input
+        id="searchInput"
+        class="search-box"
+        type="text"
+        placeholder="Tìm sản phẩm hoặc brand đang ở kệ/tầng nào..."
+      />
+      <button id="btnProductList" type="button" class="secondary">Danh sách sản phẩm</button>
+      <button id="btnAddShelf" type="button">+ Thêm kệ</button>
+    </div>
+  </header>
+
+  <div class="guide-strip">
+    <span><strong>Chạm / bấm vào ngăn:</strong> Thêm sản phẩm (chỉ nhập Tên sản phẩm &amp; Số lượng)</span>
+    <span><strong>Nhấn giữ 3 giây:</strong> Lấy nhanh 1 sản phẩm (hết hàng sẽ tắt đèn phát sáng)</span>
+    <span><strong>Đèn sáng + Brand:</strong> Ngăn đang có sản phẩm</span>
+  </div>
+
+  <main id="racksGrid" class="racks-grid"></main>
+
+  <!-- Modal Thêm / Quản lý sản phẩm trên ngăn -->
+  <div id="compModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <h2 id="compModalTitle">Quản lý ngăn</h2>
+
+      <form id="addItemForm">
+        <div class="field">
+          <label for="itemNameInput">Tên sản phẩm (tự nhận diện Brand, nhập chữ/số/ký tự đều an toàn)</label>
+          <input
+            id="itemNameInput"
+            type="text"
+            list="productSuggestions"
+            placeholder="VD: Coolmate Áo Polo Excool Xanh"
+            required
+          />
+          <datalist id="productSuggestions"></datalist>
+        </div>
+
+        <div class="field">
+          <label for="itemQtyInput">Số lượng</label>
+          <input id="itemQtyInput" type="number" min="1" value="1" required />
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between; margin-top: 8px;">
+          <button type="submit">Lưu vào ngăn</button>
+          <button id="btnCloseCompModal" type="button" class="secondary">Đóng</button>
+        </div>
+      </form>
+
+      <div id="compItemsContainer" class="item-list-in-comp"></div>
     </div>
   </div>
-  <div class="search-row">
-    <input id="searchInput" type="text" placeholder="Tìm tên sản phẩm hoặc mã SKU để làm sáng kệ & tầng..." oninput="renderAll()" />
-    <button class="btn btn-sm" onclick="clearSearch()">Xóa lọc</button>
-  </div>
-</header>
 
-<main id="tabMap">
-  <div class="legend">
-    <span><i class="dot" style="background:#22c55e"></i>Đầy đủ (Khớp)</span>
-    <span><i class="dot" style="background:#ef4444"></i>Thiếu / Nghi mất</span>
-    <span><i class="dot" style="background:#a1a1aa"></i>Chưa kiểm</span>
-    <span><i class="dot" style="background:#2563eb"></i>Đang tìm thấy</span>
-  </div>
-
-  <div id="shelvesGrid" class="shelves-grid"></div>
-
-  <section id="detailPanel" class="detail-panel"></section>
-</main>
-
-<main id="tabLogs" style="display:none;">
-  <div class="detail-header">
-    <h3>Lịch sử kiểm kê & thao tác</h3>
-    <button class="btn btn-sm" onclick="loadData()">Tải lại</button>
-  </div>
-  <div id="logList" class="log-list"></div>
-</main>
-
-<nav class="bottom-nav">
-  <button id="navMap" class="nav-btn active" onclick="switchTab('map')">Sơ đồ kệ</button>
-  <button id="navLogs" class="nav-btn" onclick="switchTab('logs')">Lịch sử</button>
-</nav>
-
-<!-- Modal Thêm Kệ -->
-<div id="shelfModal" class="modal-backdrop">
-  <div class="modal">
-    <h3>Thêm kệ tủ mới</h3>
-    <div class="field">
-      <label>Mã kệ (ví dụ: A11, B1)</label>
-      <input id="newShelfId" type="text" placeholder="A11" />
-    </div>
-    <div class="field">
-      <label>Tên hiển thị</label>
-      <input id="newShelfName" type="text" placeholder="Kệ A11" />
-    </div>
-    <div class="field">
-      <label>Số tầng</label>
-      <input id="newShelfFloors" type="number" min="1" max="20" value="7" />
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-sm" onclick="closeModal('shelfModal')">Hủy</button>
-      <button class="btn btn-primary btn-sm" onclick="createShelf()">Lưu kệ</button>
+  <!-- Modal Danh sách sản phẩm tổng hợp -->
+  <div id="listModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" style="max-width: 680px;">
+      <h2>Danh sách sản phẩm trên kệ</h2>
+      <div id="productSummaryBody"></div>
+      <div class="modal-footer">
+        <button id="btnCloseListModal" type="button" class="secondary">Đóng</button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- Modal Thêm / Sửa Sản Phẩm -->
-<div id="itemModal" class="modal-backdrop">
-  <div class="modal">
-    <h3 id="itemModalTitle">Thêm sản phẩm</h3>
-    <input type="hidden" id="editItemId" />
-    <input type="hidden" id="targetShelfId" />
-    <input type="hidden" id="targetFloor" />
-    <div class="field">
-      <label>Mã SKU</label>
-      <input id="itemSku" type="text" placeholder="VD: SP-001" />
-    </div>
-    <div class="field">
-      <label>Tên sản phẩm</label>
-      <input id="itemName" type="text" placeholder="VD: Bình giữ nhiệt 500ml" />
-    </div>
-    <div class="field">
-      <label>Số lượng chuẩn trên tầng</label>
-      <input id="itemExpected" type="number" min="0" value="10" />
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-sm" onclick="closeModal('itemModal')">Hủy</button>
-      <button class="btn btn-primary btn-sm" onclick="saveItem()">Lưu sản phẩm</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Báo Thiếu -->
-<div id="missingModal" class="modal-backdrop">
-  <div class="modal">
-    <h3>Báo thiếu / Nghi mất hàng</h3>
-    <input type="hidden" id="missingItemId" />
-    <p id="missingInfo" style="font-size:13px; margin-bottom:10px;"></p>
-    <div class="field">
-      <label>Số lượng đếm thực tế hiện có trên tầng</label>
-      <input id="actualQtyInput" type="number" min="0" oninput="updateMissingDiffPreview()" />
-    </div>
-    <p id="missingDiffPreview" style="font-size:13px; font-weight:700; color:var(--red);"></p>
-    <div class="modal-actions">
-      <button class="btn btn-sm" onclick="closeModal('missingModal')">Hủy</button>
-      <button class="btn btn-danger btn-sm" onclick="confirmMissing()">Xác nhận báo thiếu</button>
+  <!-- Modal Thêm kệ mới -->
+  <div id="shelfModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <h2>Thêm kệ tủ mới</h2>
+      <form id="addShelfForm">
+        <div class="field">
+          <label for="shelfIdInput">Mã kệ (duy nhất, VD: A11, B1)</label>
+          <input id="shelfIdInput" type="text" placeholder="A11" required />
+        </div>
+        <div class="field">
+          <label for="shelfNameInput">Tên kệ</label>
+          <input id="shelfNameInput" type="text" placeholder="Kệ A11" required />
+        </div>
+        <div class="field">
+          <label for="shelfFloorsInput">Số tầng</label>
+          <input id="shelfFloorsInput" type="number" min="1" max="15" value="6" required />
+        </div>
+        <div class="modal-footer">
+          <button type="submit">Tạo kệ</button>
+          <button id="btnCloseShelfModal" type="button" class="secondary">Hủy</button>
+        </div>
+      </form>
     </div>
   </div>
-</div>
 
-<script>
-  // DÁN PROJECT URL VÀ ANON KEY CỦA BẠN VÀO 2 DÒNG DƯỚI ĐÂY
-  const SUPABASE_URL = "https://nvsnctuwmwjcbzbhkdgj.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_PhOXRNgeIjViqoxnnX4m-Q_PiNCtf4p";
+  <script>
+    // DÁN PROJECT URL VÀ ANON KEY CỦA BẠN VÀO 2 DÒNG DƯỚI ĐÂY
+    const SUPABASE_URL = "https://nvsrctuwmwjcbzbhkdgj.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_PhOXRNgeIjViqoxnnX4m-Q_PiNCtf4p";
 
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  let shelves = [];
-  let items = [];
-  let logs = [];
-  let selectedShelfId = "A1";
+    let shelves = [];
+    let items = [];
+    let logs = [];
+    let activeShelfId = null;
+    let activeFloor = null;
+    let searchQuery = "";
 
-  function setSyncStatus(text, isErr = false) {
-    const el = document.getElementById("syncBadge");
-    el.textContent = text;
-    el.className = isErr ? "sync-badge err" : "sync-badge";
-  }
+    const HOLD_DURATION_MS = 3000;
 
-  async function loadData() {
-    setSyncStatus("Đang đồng bộ...");
-    const [sRes, iRes, lRes] = await Promise.all([
-      sb.from("shelves").select("*").order("sort_order", { ascending: true }),
-      sb.from("shelf_items").select("*").order("updated_at", { ascending: false }),
-      sb.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(50)
-    ]);
-
-    if (sRes.error || iRes.error) {
-      setSyncStatus("Lỗi kết nối Supabase", true);
-      console.error(sRes.error || iRes.error);
-      return;
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    shelves = sRes.data || [];
-    items = iRes.data || [];
-    logs = lRes.data || [];
-
-    if (!shelves.some(s => s.id === selectedShelfId) && shelves.length > 0) {
-      selectedShelfId = shelves[0].id;
+    function sanitizeProductName(raw) {
+      return String(raw ?? "")
+        .replace(/[\u0000-\u001F\u007F]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120);
     }
 
-    setSyncStatus("Realtime: Đã đồng bộ");
-    renderAll();
-  }
-
-  function subscribeRealtime() {
-    sb.channel("inventory-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "shelves" }, loadData)
-      .on("postgres_changes", { event: "*", schema: "public", table: "shelf_items" }, loadData)
-      .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, loadData)
-      .subscribe();
-  }
-
-  async function addLog(actionType, detail) {
-    await sb.from("audit_logs").insert({ action_type: actionType, detail });
-  }
-
-  function getKeyword() {
-    return document.getElementById("searchInput").value.trim().toLowerCase();
-  }
-
-  function clearSearch() {
-    document.getElementById("searchInput").value = "";
-    renderAll();
-  }
-
-  function isItemMatched(item, kw) {
-    if (!kw) return false;
-    return item.name.toLowerCase().includes(kw) || item.sku.toLowerCase().includes(kw);
-  }
-
-  function getFloorStatus(shelfId, floor) {
-    const floorItems = items.filter(x => x.shelf_id === shelfId && Number(x.floor) === Number(floor));
-    if (floorItems.some(x => x.status === "missing" || Number(x.actual_qty) < Number(x.expected_qty))) {
-      return "missing";
+    function extractBrand(productName) {
+      const cleaned = sanitizeProductName(productName);
+      if (!cleaned) return "CHUNG";
+      const firstToken = cleaned.split(/[\s\-–—|/]+/)[0] || "CHUNG";
+      return firstToken.slice(0, 24).toUpperCase();
     }
-    if (floorItems.length > 0 && floorItems.every(x => x.status === "ok")) {
-      return "ok";
+
+    function setConnBadge(text, mode = "") {
+      const el = document.getElementById("connStatus");
+      el.textContent = text;
+      el.className = "status-badge" + (mode ? ` ${mode}` : "");
     }
-    return "unchecked";
-  }
 
-  function renderAll() {
-    const kw = getKeyword();
-    const grid = document.getElementById("shelvesGrid");
-    grid.innerHTML = "";
+    async function loadAllData() {
+      try {
+        const [sRes, iRes, lRes] = await Promise.all([
+          sb.from("shelves").select("*").order("sort_order", { ascending: true }),
+          sb.from("shelf_items").select("*").order("id", { ascending: true }),
+          sb.from("audit_logs").select("*").order("id", { ascending: false }).limit(50)
+        ]);
 
-    if (kw) {
-      const matchedItem = items.find(x => isItemMatched(x, kw));
-      if (matchedItem && !shelves.some(s => s.id === matchedItem.shelf_id)) {
-        // giữ kệ hiện tại nếu không khớp
-      } else if (matchedItem) {
-        selectedShelfId = matchedItem.shelf_id;
+        if (sRes.error) throw sRes.error;
+        if (iRes.error) throw iRes.error;
+
+        shelves = sRes.data || [];
+        items = iRes.data || [];
+        logs = lRes.error ? [] : (lRes.data || []);
+
+        setConnBadge("Realtime: Đã đồng bộ", "ok");
+        renderRacks();
+        renderSuggestions();
+      } catch (err) {
+        console.error(err);
+        setConnBadge("Mất kết nối", "err");
       }
     }
 
-    shelves.forEach(shelf => {
-      const shelfItems = items.filter(x => x.shelf_id === shelf.id);
-      const missingCount = shelfItems.filter(x => x.status === "missing" || Number(x.actual_qty) < Number(x.expected_qty)).length;
-      const hasHi = shelfItems.some(x => isItemMatched(x, kw));
+    function subscribeRealtime() {
+      sb.channel("inventory-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "shelves" }, loadAllData)
+        .on("postgres_changes", { event: "*", schema: "public", table: "shelf_items" }, loadAllData)
+        .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, loadAllData)
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setConnBadge("Realtime: Đã đồng bộ", "ok");
+          }
+        });
+    }
 
-      const card = document.createElement("div");
-      card.className = [
-        "shelf-card",
-        shelf.id === selectedShelfId ? "active-shelf" : "",
-        hasHi ? "highlighted" : "",
-        missingCount > 0 ? "has-missing" : ""
-      ].filter(Boolean).join(" ");
+    function getFloorItems(shelfId, floor) {
+      return items.filter(
+        (it) => String(it.shelf_id) === String(shelfId) && Number(it.floor) === Number(floor) && Number(it.quantity) > 0
+      );
+    }
 
-      card.onclick = () => {
-        selectedShelfId = shelf.id;
-        renderAll();
+    function matchesSearch(floorItems) {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return false;
+      return floorItems.some((it) => {
+        const name = String(it.name || "").toLowerCase();
+        const brand = extractBrand(it.name).toLowerCase();
+        return name.includes(q) || brand.includes(q);
+      });
+    }
+
+    function renderRacks() {
+      const grid = document.getElementById("racksGrid");
+      const hasSearch = searchQuery.trim().length > 0;
+      grid.innerHTML = "";
+
+      shelves.forEach((shelf) => {
+        const floorsCount = Number(shelf.floors) || 6;
+        const card = document.createElement("section");
+        card.className = "cabinet-card";
+
+        let totalQtyOnShelf = 0;
+        for (let f = 1; f <= floorsCount; f++) {
+          const fItems = getFloorItems(shelf.id, f);
+          totalQtyOnShelf += fItems.reduce((sum, x) => sum + Number(x.quantity || 0), 0);
+        }
+
+        card.innerHTML = `
+          <div class="cabinet-top">
+            <span>${escapeHtml(shelf.name || shelf.id)}</span>
+            <small>${totalQtyOnShelf} SP</small>
+          </div>
+          <div class="cabinet-body"></div>
+        `;
+
+        const body = card.querySelector(".cabinet-body");
+
+        // Hiển thị từ tầng trên xuống tầng dưới như tủ đứng thực tế
+        for (let floor = floorsCount; floor >= 1; floor--) {
+          const fItems = getFloorItems(shelf.id, floor);
+          const hasItems = fItems.length > 0;
+          const totalFloorQty = fItems.reduce((sum, x) => sum + Number(x.quantity || 0), 0);
+          const primaryBrand = hasItems ? extractBrand(fItems[0].name) : "";
+          const summaryText = hasItems
+            ? fItems.map((x) => `${escapeHtml(x.name)} (${Number(x.quantity)})`).join(", ")
+            : "";
+
+          const isMatched = hasSearch && matchesSearch(fItems);
+          const isDimmed = hasSearch && !isMatched;
+
+          const comp = document.createElement("div");
+          comp.className = [
+            "compartment",
+            hasItems ? "has-items" : "",
+            isMatched ? "matched" : "",
+            isDimmed ? "dimmed" : ""
+          ].filter(Boolean).join(" ");
+
+          comp.innerHTML = `
+            <div class="hold-bar"></div>
+            <div class="hold-hint">Giữ đủ 3 giây để lấy 1 SP...</div>
+            <div class="comp-row-top">
+              <span class="floor-tag">Tầng ${floor}</span>
+              ${hasItems ? `<span class="brand-pill" title="${escapeHtml(primaryBrand)}">${escapeHtml(primaryBrand)}</span>` : ""}
+            </div>
+            <div class="comp-main">
+              ${
+                hasItems
+                  ? `<span class="comp-item-preview" title="${summaryText}">${summaryText}</span>
+                     <span class="comp-qty">x${totalFloorQty}</span>`
+                  : `<span class="comp-empty-text">Ngăn trống</span>`
+              }
+            </div>
+          `;
+
+          attachCompartmentGestures(comp, shelf.id, floor, hasItems);
+          body.appendChild(comp);
+        }
+
+        grid.appendChild(card);
+      });
+    }
+
+    function attachCompartmentGestures(el, shelfId, floor, hasItems) {
+      let timerId = null;
+      let rafId = null;
+      let startTime = 0;
+      let longPressTriggered = false;
+      let pointerDownActive = false;
+
+      const bar = el.querySelector(".hold-bar");
+
+      const resetGesture = () => {
+        pointerDownActive = false;
+        if (timerId) { clearTimeout(timerId); timerId = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        el.classList.remove("holding");
+        if (bar) bar.style.width = "0%";
       };
 
-      let floorsHtml = "";
-      for (let f = shelf.floors; f >= 1; f--) {
-        const fStatus = getFloorStatus(shelf.id, f);
-        const fHi = shelfItems.some(x => Number(x.floor) === f && isItemMatched(x, kw));
-        const statusText = fStatus === "missing" ? "Thiếu" : (fStatus === "ok" ? "Khớp" : "Chưa kiểm");
-        floorsHtml += `
-          <div class="mini-floor ${fStatus} ${fHi ? "hi" : ""}">
-            <span>T${f}</span>
-            <span>${statusText}</span>
-          </div>
+      const stepProgress = () => {
+        if (!pointerDownActive) return;
+        const elapsed = performance.now() - startTime;
+        const pct = Math.min(100, (elapsed / HOLD_DURATION_MS) * 100);
+        if (bar) bar.style.width = `${pct}%`;
+        if (pct < 100) {
+          rafId = requestAnimationFrame(stepProgress);
+        }
+      };
+
+      const startHold = (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        pointerDownActive = true;
+        longPressTriggered = false;
+        startTime = performance.now();
+
+        if (hasItems) {
+          el.classList.add("holding");
+          rafId = requestAnimationFrame(stepProgress);
+          timerId = setTimeout(async () => {
+            longPressTriggered = true;
+            resetGesture();
+            await quickTakeOneItem(shelfId, floor);
+          }, HOLD_DURATION_MS);
+        }
+      };
+
+      const endHold = (e) => {
+        if (!pointerDownActive) return;
+        const wasLongPress = longPressTriggered;
+        resetGesture();
+        if (!wasLongPress) {
+          e.preventDefault();
+          openCompModal(shelfId, floor);
+        }
+      };
+
+      el.addEventListener("pointerdown", startHold);
+      el.addEventListener("pointerup", endHold);
+      el.addEventListener("pointercancel", resetGesture);
+      el.addEventListener("pointerleave", resetGesture);
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+
+    async function quickTakeOneItem(shelfId, floor) {
+      const fItems = getFloorItems(shelfId, floor);
+      if (!fItems.length) return;
+
+      const target = fItems[0];
+      const nextQty = Number(target.quantity) - 1;
+
+      try {
+        if (nextQty <= 0) {
+          const { error } = await sb.from("shelf_items").delete().eq("id", target.id);
+          if (error) throw error;
+        } else {
+          const { error } = await sb
+            .from("shelf_items")
+            .update({ quantity: nextQty })
+            .eq("id", target.id);
+          if (error) throw error;
+        }
+
+        await sb.from("audit_logs").insert([{
+          action: "TAKE_3S",
+          detail: `Lấy nhanh 1 ${sanitizeProductName(target.name)} tại ${shelfId} - Tầng ${floor}`
+        }]);
+
+        await loadAllData();
+      } catch (err) {
+        alert("Không lấy được sản phẩm: " + (err.message || err));
+      }
+    }
+
+    function openCompModal(shelfId, floor) {
+      activeShelfId = shelfId;
+      activeFloor = floor;
+
+      const shelf = shelves.find((s) => String(s.id) === String(shelfId));
+      const shelfLabel = shelf ? (shelf.name || shelf.id) : shelfId;
+      document.getElementById("compModalTitle").textContent = `${shelfLabel} — Tầng ${floor}`;
+      document.getElementById("itemNameInput").value = "";
+      document.getElementById("itemQtyInput").value = "1";
+
+      renderCompModalItems();
+      document.getElementById("compModal").classList.add("open");
+      document.getElementById("itemNameInput").focus();
+    }
+
+    function renderCompModalItems() {
+      const container = document.getElementById("compItemsContainer");
+      const fItems = getFloorItems(activeShelfId, activeFloor);
+
+      if (!fItems.length) {
+        container.innerHTML = `<div style="color: var(--muted); font-size: 13px;">Ngăn hiện đang trống (không phát sáng).</div>`;
+        return;
+      }
+
+      container.innerHTML = fItems
+        .map((it) => {
+          const brand = extractBrand(it.name);
+          return `
+            <div class="item-row">
+              <div>
+                <strong>${escapeHtml(it.name)}</strong><br/>
+                <span style="color: var(--muted); font-size: 11px;">Brand: ${escapeHtml(brand)} · SL: ${Number(it.quantity)}</span>
+              </div>
+              <button type="button" class="danger" style="padding: 6px 10px; font-size: 12px;" onclick="deleteItemById(${it.id})">
+                Lấy hết
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.deleteItemById = async function (id) {
+      try {
+        const { error } = await sb.from("shelf_items").delete().eq("id", id);
+        if (error) throw error;
+        await loadAllData();
+        renderCompModalItems();
+      } catch (err) {
+        alert("Lỗi xóa sản phẩm: " + (err.message || err));
+      }
+    };
+
+    document.getElementById("addItemForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const safeName = sanitizeProductName(document.getElementById("itemNameInput").value);
+      const qty = Math.max(1, parseInt(document.getElementById("itemQtyInput").value, 10) || 1);
+
+      if (!safeName) {
+        alert("Vui lòng nhập tên sản phẩm.");
+        return;
+      }
+
+      try {
+        const existing = items.find(
+          (it) =>
+            String(it.shelf_id) === String(activeShelfId) &&
+            Number(it.floor) === Number(activeFloor) &&
+            sanitizeProductName(it.name).toLowerCase() === safeName.toLowerCase()
+        );
+
+        if (existing) {
+          const { error } = await sb
+            .from("shelf_items")
+            .update({ quantity: Number(existing.quantity || 0) + qty })
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const autoCode = "SP-" + Date.now().toString(36).toUpperCase();
+          const { error } = await sb.from("shelf_items").insert([{
+            shelf_id: activeShelfId,
+            floor: Number(activeFloor),
+            sku: autoCode,
+            name: safeName,
+            quantity: qty,
+            status: "matched"
+          }]);
+          if (error) throw error;
+        }
+
+        await sb.from("audit_logs").insert([{
+          action: "ADD",
+          detail: `Thêm ${qty} ${safeName} vào ${activeShelfId} - Tầng ${activeFloor}`
+        }]);
+
+        document.getElementById("itemNameInput").value = "";
+        document.getElementById("itemQtyInput").value = "1";
+        await loadAllData();
+        renderCompModalItems();
+      } catch (err) {
+        alert("Không lưu được sản phẩm: " + (err.message || err));
+      }
+    });
+
+    function renderSuggestions() {
+      const dl = document.getElementById("productSuggestions");
+      const uniqueNames = [...new Set(items.map((x) => sanitizeProductName(x.name)).filter(Boolean))];
+      dl.innerHTML = uniqueNames.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+    }
+
+    function openProductListModal() {
+      const body = document.getElementById("productSummaryBody");
+      const activeItems = items.filter((x) => Number(x.quantity) > 0);
+
+      if (!activeItems.length) {
+        body.innerHTML = `<p style="color: var(--muted);">Hiện chưa có sản phẩm nào trên các kệ.</p>`;
+      } else {
+        const grouped = new Map();
+        for (const it of activeItems) {
+          const name = sanitizeProductName(it.name);
+          const key = name.toLowerCase();
+          if (!grouped.has(key)) {
+            grouped.set(key, {
+              name,
+              brand: extractBrand(name),
+              totalQty: 0,
+              locations: []
+            });
+          }
+          const entry = grouped.get(key);
+          entry.totalQty += Number(it.quantity || 0);
+          entry.locations.push(`${it.shelf_id} T${it.floor} (${Number(it.quantity)})`);
+        }
+
+        const rows = [...grouped.values()]
+          .map(
+            (g) => `
+              <tr>
+                <td><strong>${escapeHtml(g.name)}</strong></td>
+                <td>${escapeHtml(g.brand)}</td>
+                <td><strong>${g.totalQty}</strong></td>
+                <td>${escapeHtml(g.locations.join(", "))}</td>
+              </tr>
+            `
+          )
+          .join("");
+
+        body.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Sản phẩm</th>
+                <th>Brand</th>
+                <th>Tổng SL</th>
+                <th>Vị trí kệ / tầng</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
         `;
       }
 
-      card.innerHTML = `
-        <div class="shelf-title">
-          <span>${shelf.name} (${shelf.id})</span>
-          ${missingCount > 0 ? `<span class="badge-miss">-${missingCount}</span>` : ""}
-        </div>
-        <div class="mini-floors">${floorsHtml}</div>
-      `;
-      grid.appendChild(card);
+      document.getElementById("listModal").classList.add("open");
+    }
+
+    document.getElementById("addShelfForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = sanitizeProductName(document.getElementById("shelfIdInput").value).toUpperCase();
+      const name = sanitizeProductName(document.getElementById("shelfNameInput").value);
+      const floors = Math.min(15, Math.max(1, parseInt(document.getElementById("shelfFloorsInput").value, 10) || 6));
+
+      if (!id || !name) return;
+
+      try {
+        const nextOrder = shelves.length + 1;
+        const { error } = await sb.from("shelves").insert([{
+          id,
+          name,
+          floors,
+          sort_order: nextOrder
+        }]);
+        if (error) throw error;
+
+        document.getElementById("shelfModal").classList.remove("open");
+        document.getElementById("addShelfForm").reset();
+        await loadAllData();
+      } catch (err) {
+        alert("Không thêm được kệ: " + (err.message || err));
+      }
     });
 
-    renderDetailPanel(kw);
-    renderLogs();
-  }
-
-  function renderDetailPanel(kw) {
-    const panel = document.getElementById("detailPanel");
-    const shelf = shelves.find(s => s.id === selectedShelfId);
-    if (!shelf) {
-      panel.innerHTML = `<p class="empty-msg">Chưa có kệ nào. Hãy bấm "+ Thêm kệ".</p>`;
-      return;
-    }
-
-    let floorsBlock = "";
-    for (let f = shelf.floors; f >= 1; f--) {
-      const fStatus = getFloorStatus(shelf.id, f);
-      const fItems = items.filter(x => x.shelf_id === shelf.id && Number(x.floor) === f);
-      const fHi = fItems.some(x => isItemMatched(x, kw));
-
-      const rowsHtml = fItems.length === 0
-        ? `<p class="empty-msg">Tầng trống — chưa có sản phẩm.</p>`
-        : fItems.map(item => {
-            const hi = isItemMatched(item, kw);
-            const isMiss = item.status === "missing" || Number(item.actual_qty) < Number(item.expected_qty);
-            const pillClass = isMiss ? "st-missing" : (item.status === "ok" ? "st-ok" : "st-unchecked");
-            const pillLabel = isMiss
-              ? `Thiếu ${Math.max(0, Number(item.expected_qty) - Number(item.actual_qty))}`
-              : (item.status === "ok" ? "Khớp" : "Chưa kiểm");
-
-            return `
-              <div class="item-row ${hi ? "hi" : ""}">
-                <div>
-                  <span class="sku-tag">${escapeHtml(item.sku)}</span>
-                  <strong>${escapeHtml(item.name)}</strong>
-                  <span class="status-pill ${pillClass}">${pillLabel}</span>
-                </div>
-                <div class="qty-ctrl">
-                  <button class="btn btn-sm" onclick="changeQty('${item.id}', -1)">-</button>
-                  <span class="qty-val">${item.actual_qty} / ${item.expected_qty}</span>
-                  <button class="btn btn-sm" onclick="changeQty('${item.id}', 1)">+</button>
-                  <button class="btn btn-ok btn-sm" onclick="markOk('${item.id}')">Khớp</button>
-                  <button class="btn btn-danger btn-sm" onclick="openMissingModal('${item.id}')">Báo thiếu</button>
-                  <button class="btn btn-sm" onclick="openEditItemModal('${item.id}')">Sửa</button>
-                  <button class="btn btn-sm" onclick="deleteItem('${item.id}')">Xóa</button>
-                </div>
-              </div>
-            `;
-          }).join("");
-
-      floorsBlock += `
-        <div class="floor-box ${fStatus} ${fHi ? "hi" : ""}">
-          <div class="floor-top">
-            <span class="floor-label">Tầng ${f}</span>
-            <button class="btn btn-primary btn-sm" onclick="openAddItemModal('${shelf.id}', ${f})">+ Thêm SP vào tầng ${f}</button>
-          </div>
-          ${rowsHtml}
-        </div>
-      `;
-    }
-
-    panel.innerHTML = `
-      <div class="detail-header">
-        <div>
-          <h3>Chi tiết ${escapeHtml(shelf.name)} (${shelf.id}) — ${shelf.floors} tầng</h3>
-        </div>
-        <div>
-          <button class="btn btn-danger btn-sm" onclick="deleteShelf('${shelf.id}')">Xóa kệ này</button>
-        </div>
-      </div>
-      ${floorsBlock}
-    `;
-  }
-
-  function renderLogs() {
-    const el = document.getElementById("logList");
-    if (!logs.length) {
-      el.innerHTML = `<p class="empty-msg">Chưa có lịch sử thao tác.</p>`;
-      return;
-    }
-    el.innerHTML = logs.map(l => `
-      <div class="log-item">
-        <div><strong>[${escapeHtml(l.action_type)}]</strong> ${escapeHtml(l.detail)}</div>
-        <div class="log-time">${new Date(l.created_at).toLocaleString("vi-VN")}</div>
-      </div>
-    `).join("");
-  }
-
-  function switchTab(tab) {
-    const isMap = tab === "map";
-    document.getElementById("tabMap").style.display = isMap ? "block" : "none";
-    document.getElementById("tabLogs").style.display = isMap ? "none" : "block";
-    document.getElementById("navMap").classList.toggle("active", isMap);
-    document.getElementById("navLogs").classList.toggle("active", !isMap);
-  }
-
-  function openShelfModal() {
-    document.getElementById("newShelfId").value = "";
-    document.getElementById("newShelfName").value = "";
-    document.getElementById("newShelfFloors").value = 7;
-    document.getElementById("shelfModal").classList.add("open");
-  }
-
-  function closeModal(id) {
-    document.getElementById(id).classList.remove("open");
-  }
-
-  async function createShelf() {
-    const id = document.getElementById("newShelfId").value.trim().toUpperCase();
-    const name = document.getElementById("newShelfName").value.trim() || `Kệ ${id}`;
-    const floors = Math.max(1, Math.min(20, Number(document.getElementById("newShelfFloors").value) || 7));
-    if (!id) return alert("Vui lòng nhập mã kệ (ví dụ: A11).");
-
-    const { error } = await sb.from("shelves").insert({
-      id, name, floors, sort_order: shelves.length + 1
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value || "";
+      renderRacks();
     });
-    if (error) return alert("Không thêm được kệ: " + error.message);
 
-    selectedShelfId = id;
-    closeModal("shelfModal");
-    await addLog("THÊM KỆ", `Thêm ${name} (${id}) gồm ${floors} tầng`);
-    await loadData();
-  }
+    document.getElementById("btnProductList").addEventListener("click", openProductListModal);
+    document.getElementById("btnCloseListModal").addEventListener("click", () => {
+      document.getElementById("listModal").classList.remove("open");
+    });
 
-  async function deleteShelf(shelfId) {
-    if (!confirm(`Xóa kệ ${shelfId} và toàn bộ sản phẩm bên trong?`)) return;
-    const { error } = await sb.from("shelves").delete().eq("id", shelfId);
-    if (error) return alert("Lỗi xóa kệ: " + error.message);
-    await addLog("XÓA KỆ", `Đã xóa kệ ${shelfId}`);
-    await loadData();
-  }
+    document.getElementById("btnAddShelf").addEventListener("click", () => {
+      document.getElementById("shelfModal").classList.add("open");
+    });
+    document.getElementById("btnCloseShelfModal").addEventListener("click", () => {
+      document.getElementById("shelfModal").classList.remove("open");
+    });
 
-  function openAddItemModal(shelfId, floor) {
-    document.getElementById("itemModalTitle").textContent = `Thêm sản phẩm — ${shelfId} / Tầng ${floor}`;
-    document.getElementById("editItemId").value = "";
-    document.getElementById("targetShelfId").value = shelfId;
-    document.getElementById("targetFloor").value = floor;
-    document.getElementById("itemSku").value = "";
-    document.getElementById("itemName").value = "";
-    document.getElementById("itemExpected").value = 10;
-    document.getElementById("itemModal").classList.add("open");
-  }
+    document.getElementById("btnCloseCompModal").addEventListener("click", () => {
+      document.getElementById("compModal").classList.remove("open");
+    });
 
-  function openEditItemModal(itemId) {
-    const item = items.find(x => x.id === itemId);
-    if (!item) return;
-    document.getElementById("itemModalTitle").textContent = `Sửa sản phẩm — ${item.shelf_id} / Tầng ${item.floor}`;
-    document.getElementById("editItemId").value = item.id;
-    document.getElementById("targetShelfId").value = item.shelf_id;
-    document.getElementById("targetFloor").value = item.floor;
-    document.getElementById("itemSku").value = item.sku;
-    document.getElementById("itemName").value = item.name;
-    document.getElementById("itemExpected").value = item.expected_qty;
-    document.getElementById("itemModal").classList.add("open");
-  }
-
-  async function saveItem() {
-    const editId = document.getElementById("editItemId").value;
-    const shelfId = document.getElementById("targetShelfId").value;
-    const floor = Number(document.getElementById("targetFloor").value);
-    const sku = document.getElementById("itemSku").value.trim();
-    const name = document.getElementById("itemName").value.trim();
-    const expected = Math.max(0, Number(document.getElementById("itemExpected").value) || 0);
-
-    if (!sku || !name) return alert("Vui lòng nhập đầy đủ Mã SKU và Tên sản phẩm.");
-
-    if (editId) {
-      const oldItem = items.find(x => x.id === editId);
-      const nextActual = Math.min(Number(oldItem.actual_qty), expected);
-      const nextStatus = nextActual < expected ? "missing" : oldItem.status;
-      const { error } = await sb.from("shelf_items").update({
-        sku, name, expected_qty: expected, actual_qty: nextActual, status: nextStatus, updated_at: new Date().toISOString()
-      }).eq("id", editId);
-      if (error) return alert("Lỗi cập nhật SP: " + error.message);
-      await addLog("SỬA SP", `Cập nhật ${sku} - ${name} (chuẩn: ${expected}) tại ${shelfId}/T${floor}`);
-    } else {
-      const newId = "ITEM_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-      const { error } = await sb.from("shelf_items").insert({
-        id: newId, shelf_id: shelfId, floor, sku, name,
-        expected_qty: expected, actual_qty: expected, status: "unchecked",
-        updated_at: new Date().toISOString()
-      });
-      if (error) return alert("Lỗi thêm SP: " + error.message);
-      await addLog("THÊM SP", `Thêm ${sku} - ${name} (SL: ${expected}) vào ${shelfId}/T${floor}`);
-    }
-
-    closeModal("itemModal");
-    await loadData();
-  }
-
-  async function deleteItem(itemId) {
-    const item = items.find(x => x.id === itemId);
-    if (!item || !confirm(`Xóa sản phẩm "${item.name}" khỏi ${item.shelf_id}/Tầng ${item.floor}?`)) return;
-    const { error } = await sb.from("shelf_items").delete().eq("id", itemId);
-    if (error) return alert("Lỗi xóa SP: " + error.message);
-    await addLog("XÓA SP", `Xóa ${item.sku} - ${item.name} khỏi ${item.shelf_id}/T${item.floor}`);
-    await loadData();
-  }
-
-  async function changeQty(itemId, delta) {
-    const item = items.find(x => x.id === itemId);
-    if (!item) return;
-    const nextActual = Math.max(0, Number(item.actual_qty) + delta);
-    const nextStatus = nextActual < Number(item.expected_qty) ? "missing" : "ok";
-    const { error } = await sb.from("shelf_items").update({
-      actual_qty: nextActual, status: nextStatus, updated_at: new Date().toISOString()
-    }).eq("id", itemId);
-    if (error) return alert("Lỗi đổi số lượng: " + error.message);
-    await addLog("ĐỔI SL", `${item.sku} (${item.shelf_id}/T${item.floor}): ${item.actual_qty} -> ${nextActual}`);
-    await loadData();
-  }
-
-  async function markOk(itemId) {
-    const item = items.find(x => x.id === itemId);
-    if (!item) return;
-    const { error } = await sb.from("shelf_items").update({
-      actual_qty: item.expected_qty, status: "ok", updated_at: new Date().toISOString()
-    }).eq("id", itemId);
-    if (error) return alert("Lỗi xác nhận khớp: " + error.message);
-    await addLog("KHỚP HÀNG", `Xác nhận khớp ${item.sku} - ${item.name} (${item.expected_qty}/${item.expected_qty}) tại ${item.shelf_id}/T${item.floor}`);
-    await loadData();
-  }
-
-  function openMissingModal(itemId) {
-    const item = items.find(x => x.id === itemId);
-    if (!item) return;
-    document.getElementById("missingItemId").value = item.id;
-    document.getElementById("missingInfo").textContent =
-      `Sản phẩm: ${item.sku} - ${item.name} | Vị trí: ${item.shelf_id}/Tầng ${item.floor} | Số lượng chuẩn: ${item.expected_qty}`;
-    document.getElementById("actualQtyInput").value = item.actual_qty;
-    updateMissingDiffPreview();
-    document.getElementById("missingModal").classList.add("open");
-  }
-
-  function updateMissingDiffPreview() {
-    const itemId = document.getElementById("missingItemId").value;
-    const item = items.find(x => x.id === itemId);
-    const actual = Math.max(0, Number(document.getElementById("actualQtyInput").value) || 0);
-    if (!item) return;
-    const diff = Number(item.expected_qty) - actual;
-    document.getElementById("missingDiffPreview").textContent =
-      diff > 0 ? `Chênh lệch: Thiếu ${diff} sản phẩm (Nghi mất)` : `Chênh lệch: ${diff} (Đủ hoặc dư)`;
-  }
-
-  async function confirmMissing() {
-    const itemId = document.getElementById("missingItemId").value;
-    const item = items.find(x => x.id === itemId);
-    if (!item) return;
-    const actual = Math.max(0, Number(document.getElementById("actualQtyInput").value) || 0);
-    const diff = Number(item.expected_qty) - actual;
-    const nextStatus = diff > 0 ? "missing" : "ok";
-
-    const { error } = await sb.from("shelf_items").update({
-      actual_qty: actual, status: nextStatus, updated_at: new Date().toISOString()
-    }).eq("id", itemId);
-    if (error) return alert("Lỗi báo thiếu: " + error.message);
-
-    await addLog(
-      "BÁO THIẾU",
-      `${item.sku} - ${item.name} tại ${item.shelf_id}/T${item.floor}: thực tế ${actual}/${item.expected_qty} (thiếu ${Math.max(0, diff)})`
-    );
-    closeModal("missingModal");
-    await loadData();
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  loadData();
-  subscribeRealtime();
-</script>
+    loadAllData();
+    subscribeRealtime();
+  </script>
 </body>
 </html>
